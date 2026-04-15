@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AI Commute Assistant: Smart Route Safety & Congestion Analyzer
 
 ## Overview
