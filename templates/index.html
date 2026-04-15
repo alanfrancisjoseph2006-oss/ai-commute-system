@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Commute Assistant</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Leaflet CSS for interactive maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css" integrity="sha256-sA+od3q6LdqPF+xYdN3G6YSYvH5f5Lp8E7m0KkPxQXU=" crossorigin="" />
+    <style>
+        #map {
+            min-height: 360px;
+            border-radius: 15px;
+            overflow: hidden;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            margin-top: 1.5rem;
+        }
+        .map-caption {
+            font-size: 0.95rem;
+            color: #6c757d;
+            margin-top: 0.75rem;
+        }
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+            background: rgba(255,255,255,0.95);
+        }
+        .btn-primary {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 25px;
+            padding: 12px 30px;
+            font-weight: 600;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .form-control {
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            padding: 12px 20px;
+        }
+        .form-control:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+        .route-card {
+            transition: all 0.3s ease;
+        }
+        .route-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+        }
+        .recommended {
+            border-left: 5px solid #28a745;
+        }
+        .alert-custom {
+            border-radius: 10px;
+            border: none;
+        }
+        .stats-card {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border-radius: 15px;
+        }
+        .navbar {
+            background: rgba(255,255,255,0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-light sticky-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-primary" href="#">
+                <i class="fas fa-route me-2"></i>AI Commute Assistant
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="#analytics" onclick="showAnalytics()">
+                            <i class="fas fa-chart-bar me-1"></i>Analytics
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#preferences" onclick="showPreferences()">
+                            <i class="fas fa-cog me-1"></i>Preferences
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#alerts" onclick="showAlerts()">
+                            <i class="fas fa-bell me-1"></i>Alerts
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-5">
+        <!-- Main Input Form -->
+        <div class="row justify-content-center mb-5">
+            <div class="col-lg-8">
+                <div class="card p-4">
+                    <div class="text-center mb-4">
+                        <h2 class="fw-bold text-primary mb-3">
+                            <i class="fas fa-map-marked-alt me-2"></i>Plan Your Commute
+                        </h2>
+                        <p class="text-muted">Get AI-powered route recommendations for safer, faster, and eco-friendly travel</p>
+                    </div>
+
+                    <form id="commuteForm">
+                        <div class="row g-3">
+                            <div class="col-md-5">
+                                <label for="origin" class="form-label fw-semibold">
+                                    <i class="fas fa-home me-1"></i>From
+                                </label>
+                                <input type="text" class="form-control" id="origin" placeholder="Enter starting point" required>
+                            </div>
+                            <div class="col-md-5">
+                                <label for="destination" class="form-label fw-semibold">
+                                    <i class="fas fa-building me-1"></i>To
+                                </label>
+                                <input type="text" class="form-control" id="destination" placeholder="Enter destination" required>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="timeOfDay" class="form-label fw-semibold">
+                                    <i class="fas fa-clock me-1"></i>Time
+                                </label>
+                                <select class="form-control" id="timeOfDay">
+                                    <option value="morning">Morning</option>
+                                    <option value="afternoon">Afternoon</option>
+                                    <option value="evening">Evening</option>
+                                    <option value="night">Night</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="text-center mt-4">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-search me-2"></i>Get Recommendations
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results" class="row justify-content-center" style="display: none;">
+            <div class="col-lg-10">
+                <div class="card p-4">
+                    <h3 class="fw-bold text-primary mb-4">
+                        <i class="fas fa-route me-2"></i>Route Recommendations
+                    </h3>
+
+                    <div id="loading" class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2 text-muted">Analyzing routes...</p>
+                    </div>
+
+                    <div id="recommendations" style="display: none;">
+                        <!-- Recommendations will be populated here -->
+                    </div>
+                    <div id="map" style="display: none;"></div>
+                    <div id="mapCaption" class="map-caption text-center" style="display: none;">
+                        Viewing the AI recommended route on the map.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analytics Modal -->
+        <div class="modal fade" id="analyticsModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="fas fa-chart-bar me-2"></i>Commute Analytics
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body" id="analyticsContent">
+                        <!-- Analytics content will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Preferences Modal -->
+        <div class="modal fade" id="preferencesModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="fas fa-cog me-2"></i>User Preferences
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="preferencesForm">
+                            <div class="mb-3">
+                                <label for="maxDuration" class="form-label">Maximum Commute Duration (minutes)</label>
+                                <input type="number" class="form-control" id="maxDuration" min="10" max="120">
+                            </div>
+                            <div class="mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="avoidHighways">
+                                    <label class="form-check-label" for="avoidHighways">
+                                        Avoid highways when possible
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="ecoFriendly">
+                                    <label class="form-check-label" for="ecoFriendly">
+                                        Prefer eco-friendly routes
+                                    </label>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Save Preferences</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alerts Modal -->
+        <div class="modal fade" id="alertsModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="fas fa-bell me-2"></i>Community Alerts
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body" id="alertsContent">
+                        <!-- Alerts will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js" integrity="sha256-o9N1j7kP9p3g2VAdO0JEI9VgF6KP3TC9CQLvYh1Xv38=" crossorigin=""></script>
+    <!-- Custom JavaScript -->
+    <script>
+        // Form submission
+        document.getElementById('commuteForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const origin = document.getElementById('origin').value;
+            const destination = document.getElementById('destination').value;
+            const timeOfDay = document.getElementById('timeOfDay').value;
+
+            getRecommendations(origin, destination, timeOfDay);
+        });
+
+        // Get recommendations
+        async function getRecommendations(origin, destination, timeOfDay) {
+            document.getElementById('results').style.display = 'block';
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('recommendations').style.display = 'none';
+
+            try {
+                const response = await fetch('/get_recommendation', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        origin: origin,
+                        destination: destination,
+                        time_of_day: timeOfDay,
+                        user_id: 'web_user'
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displayRecommendations(data.recommendation, data.routes);
+                } else {
+                    showError(data.error);
+                }
+            } catch (error) {
+                showError('Failed to get recommendations. Please try again.');
+            }
+
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('recommendations').style.display = 'block';
+        }
+
+        // Display recommendations
+        function displayRecommendations(recommendation, routes) {
+            const container = document.getElementById('recommendations');
+            container.innerHTML = '';
+
+            // AI Recommendation
+            const aiCard = createRouteCard(recommendation.route, true, 'AI Recommended');
+            container.appendChild(aiCard);
+
+            // Other routes
+            routes.forEach((route, index) => {
+                if (route.name !== recommendation.route.name) {
+                    const card = createRouteCard(route, false, `Alternative ${index + 1}`);
+                    container.appendChild(card);
+                }
+            });
+
+            showRouteOnMap(recommendation.route.name, routes);
+        }
+
+        let map;
+        let routeLayer;
+
+        function initializeMap(center) {
+            if (!map) {
+                map = L.map('map', { zoomControl: true }).setView(center, 14);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(map);
+            } else {
+                map.setView(center, 14);
+            }
+
+            if (routeLayer) {
+                routeLayer.clearLayers();
+            } else {
+                routeLayer = L.layerGroup().addTo(map);
+            }
+        }
+
+        function showRouteOnMap(routeName, routes) {
+            const route = routes.find(r => r.name === routeName);
+            const mapElement = document.getElementById('map');
+            const mapCaption = document.getElementById('mapCaption');
+
+            if (!route || !route.coordinates || route.coordinates.length === 0) {
+                mapElement.style.display = 'none';
+                mapCaption.style.display = 'none';
+                return;
+            }
+
+            mapElement.style.display = 'block';
+            mapCaption.style.display = 'block';
+
+            const center = route.coordinates[Math.floor(route.coordinates.length / 2)];
+            initializeMap(center);
+
+            const routeLine = L.polyline(route.coordinates, {
+                color: '#3b82f6',
+                weight: 5,
+                opacity: 0.85,
+                lineJoin: 'round'
+            }).addTo(routeLayer);
+
+            L.marker(route.coordinates[0], { title: 'Start' }).addTo(routeLayer).bindPopup('Start: ' + route.name).openPopup();
+            L.marker(route.coordinates[route.coordinates.length - 1], { title: 'End' }).addTo(routeLayer).bindPopup('End: ' + route.name);
+
+            map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
+        }
+
+        // Create route card
+        function createRouteCard(route, isRecommended, label) {
+            const card = document.createElement('div');
+            card.className = `card route-card p-3 mb-3 ${isRecommended ? 'recommended' : ''}`;
+
+            const safetyColor = getSafetyColor(route.safety_score);
+            const congestionColor = getCongestionColor(route.congestion_level);
+
+            card.innerHTML = `
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="card-title mb-0">
+                        ${isRecommended ? '<i class="fas fa-star text-warning me-2"></i>' : ''}
+                        ${route.name}
+                    </h5>
+                    <span class="badge bg-${isRecommended ? 'success' : 'secondary'}">${label}</span>
+                </div>
+                <div class="row g-2">
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <i class="fas fa-clock fa-2x text-primary mb-1"></i>
+                            <div class="fw-bold">${route.duration} min</div>
+                            <small class="text-muted">Duration</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <i class="fas fa-shield-alt fa-2x text-${safetyColor} mb-1"></i>
+                            <div class="fw-bold">${route.safety_score}/100</div>
+                            <small class="text-muted">Safety</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <i class="fas fa-traffic-light fa-2x text-${congestionColor} mb-1"></i>
+                            <div class="fw-bold">${route.congestion_level}</div>
+                            <small class="text-muted">Traffic</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <i class="fas fa-leaf fa-2x text-success mb-1"></i>
+                            <div class="fw-bold">${route.eco_score}/100</div>
+                            <small class="text-muted">Eco</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <p class="mb-1"><strong>Route:</strong> ${route.description}</p>
+                    <p class="mb-0 text-muted">${Array.isArray(route.reasoning) ? route.reasoning.join(', ') : (route.reasoning || '')}</p>
+                </div>
+            `;
+
+            return card;
+        }
+
+        // Helper functions
+        function getSafetyColor(score) {
+            if (score >= 80) return 'success';
+            if (score >= 60) return 'warning';
+            return 'danger';
+        }
+
+        function getCongestionColor(level) {
+            const normalized = String(level).toLowerCase();
+            if (normalized.includes('light') || normalized === 'low') return 'success';
+            if (normalized.includes('moderate') || normalized === 'medium') return 'warning';
+            return 'danger';
+        }
+
+        function showError(message) {
+            const container = document.getElementById('recommendations');
+            container.innerHTML = `
+                <div class="alert alert-danger alert-custom">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    ${message}
+                </div>
+            `;
+        }
+
+        // Modal functions
+        function showAnalytics() {
+            const modal = new bootstrap.Modal(document.getElementById('analyticsModal'));
+            loadAnalytics();
+            modal.show();
+        }
+
+        async function loadAnalytics() {
+            try {
+                const response = await fetch('/get_analytics?user_id=web_user');
+                const data = await response.json();
+
+                if (data.success) {
+                    const content = document.getElementById('analyticsContent');
+                    const analytics = data.analytics;
+
+                    content.innerHTML = `
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <div class="stats-card p-3 text-center">
+                                    <i class="fas fa-route fa-2x mb-2"></i>
+                                    <h4>${analytics.total_commutes}</h4>
+                                    <small>Total Commutes</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="stats-card p-3 text-center">
+                                    <i class="fas fa-clock fa-2x mb-2"></i>
+                                    <h4>${analytics.avg_duration} min</h4>
+                                    <small>Avg Duration</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="stats-card p-3 text-center">
+                                    <i class="fas fa-leaf fa-2x mb-2"></i>
+                                    <h4>${analytics.total_co2_saved} kg</h4>
+                                    <small>CO2 Saved</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <h6>Recent Commutes</h6>
+                            <div class="list-group">
+                                ${analytics.recent_commutes.map(commute => `
+                                    <div class="list-group-item">
+                                        <div class="d-flex justify-content-between">
+                                            <span>${commute.origin} → ${commute.destination}</span>
+                                            <span class="text-muted">${commute.duration} min</span>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                document.getElementById('analyticsContent').innerHTML =
+                    '<div class="alert alert-danger">Failed to load analytics.</div>';
+            }
+        }
+
+        function showPreferences() {
+            const modal = new bootstrap.Modal(document.getElementById('preferencesModal'));
+            modal.show();
+        }
+
+        document.getElementById('preferencesForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const maxDuration = document.getElementById('maxDuration').value;
+            const avoidHighways = document.getElementById('avoidHighways').checked;
+            const ecoFriendly = document.getElementById('ecoFriendly').checked;
+
+            try {
+                const response = await fetch('/update_preferences', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_id: 'web_user',
+                        max_duration: parseInt(maxDuration),
+                        avoid_highways: avoidHighways,
+                        eco_friendly: ecoFriendly
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('Preferences updated successfully!');
+                    bootstrap.Modal.getInstance(document.getElementById('preferencesModal')).hide();
+                } else {
+                    alert('Failed to update preferences: ' + data.error);
+                }
+            } catch (error) {
+                alert('Failed to update preferences.');
+            }
+        });
+
+        function showAlerts() {
+            const modal = new bootstrap.Modal(document.getElementById('alertsModal'));
+            loadAlerts();
+            modal.show();
+        }
+
+        async function loadAlerts() {
+            try {
+                const response = await fetch('/get_alerts');
+                const data = await response.json();
+
+                if (data.success) {
+                    const content = document.getElementById('alertsContent');
+                    if (data.alerts.length === 0) {
+                        content.innerHTML = '<p class="text-muted">No active alerts at this time.</p>';
+                    } else {
+                        content.innerHTML = data.alerts.map(alert => `
+                            <div class="alert alert-${alert.severity === 'high' ? 'danger' : alert.severity === 'medium' ? 'warning' : 'info'} alert-custom">
+                                <h6><i class="fas fa-exclamation-triangle me-2"></i>${alert.title}</h6>
+                                <p class="mb-1">${alert.description}</p>
+                                <small class="text-muted">${alert.location} • ${alert.timestamp}</small>
+                            </div>
+                        `).join('');
+                    }
+                }
+            } catch (error) {
+                document.getElementById('alertsContent').innerHTML =
+                    '<div class="alert alert-danger">Failed to load alerts.</div>';
+            }
+        }
+    </script>
+</body>
+</html>
